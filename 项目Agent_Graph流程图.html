@@ -1,0 +1,763 @@
+<!doctype html><html lang="zh-CN" class="transparentSkybridgeBackground desktopSkybridge light" data-theme="light" style="color-scheme: light; --safe-area-inset-top: 0px; --safe-area-inset-bottom: 0px; --safe-area-inset-left: 0px; --safe-area-inset-right: 0px;"><head><style>@layer sandbox-defaults{html,body,#root{margin:0;padding:0}}</style><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>流程画布</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:flex;height:100dvh;flex-direction:column;font:14px system-ui,sans-serif;color:#233753}header,nav,footer{display:flex;align-items:center;gap:6px;padding:9px 16px;flex-wrap:wrap;border-bottom:1px solid #dce4ee}header{padding-top:12px}b{font-size:17px;margin-right:10px}button,select,input{font:inherit;border:1px solid #dbe3ed;border-radius:7px;background:white;padding:6px 9px;color:inherit;cursor:pointer}button:hover,button.on{background:#e4eeff;color:#165ed3}#save{background:#225fd8;color:white;margin-left:auto}input{width:65px}input[type=color]{width:35px;padding:2px;height:32px}i{height:23px;border-left:1px solid #dae1eb;margin:0 5px}svg{flex:1;min-height:0;width:100%;touch-action:none;background:radial-gradient(#ccd8e9 1px,transparent 1.3px) #f6f9fe;user-select:none;cursor:grab}g[data-id]{cursor:move}text{pointer-events:none;text-anchor:middle}footer{font-size:13px;color:#586c86;border-top:1px solid #dce4ee}#hint{margin-right:auto}dialog{border:none;border-radius:14px;box-shadow:0 8px 40px #13284735}textarea{display:block;width:min(440px,75vw);height:145px;margin:12px 0;font:16px monospace}#ok{background:#205ddd;color:white}
+</style>
+<style>html, body, #root {
+      margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0;
+      
+    }
+html,body,#root{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}html,body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen,Ubuntu,Cantarell,Helvetica Neue,Arial,sans-serif!important}button,input,textarea,select{font-family:inherit}html{background-color:transparent}html.chatgptOled.dark,html.mobileSkybridge.dark{background-color:#000}@supports (font: -apple-system-body){html.mobileSkybridge{font:-apple-system-body}}html.desktopSkybridge.dark{background-color:#1e1e1e}html.transparentSkybridgeBackground,html.transparentSkybridgeBackground.dark{background-color:transparent}html.androidSkybridge,html.androidSkybridge body,html.androidSkybridge *{-webkit-tap-highlight-color:rgba(255,255,255,0)}html.androidSkybridge *::selection,html.androidSkybridge *::-moz-selection{background:#fff0;color:inherit}</style></head><body><header><b>◈ 流程画布</b><select id="page"><option>LangGraph 工作流</option><option>messages_with_sources()</option><option>astream_events + 中断</option><option>空白画布</option></select><button id="back">↶ 撤销</button><button id="forward">↷ 重做</button><button id="save">保存可编辑 HTML</button></header>
+<nav><button onclick="add('box')">＋ 节点</button><button onclick="add('circle')">○ 圆形</button><button onclick="add('text')">T 文字</button><button id="link">↗ 连线</button><button id="dash">实线 / 虚线</button><i></i><button id="edit">改字</button><select id="font"><option>微软雅黑</option><option>宋体</option><option>楷体</option><option>Arial</option><option>monospace</option></select><input id="size" type="number" min="8" max="120" title="字号"><input type="color" id="color" title="文字或线条颜色"><input type="color" id="fill" title="背景色"><i></i><button id="dup">复制一份</button><button id="del">删除</button></nav>
+<svg id="view" style="background-position: 75.2013px 152.1px; background-size: 10.5089px 10.5089px;"><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="context-stroke"></path></marker></defs><g id="world" transform="translate(75.20134557768759 152.09951880247723) scale(0.43787229801798017)"></g></svg>
+<footer><span id="hint">拖空白平移 · 滚轮缩放 · 双击改字 · Shift 多选 · 拖蓝点调整大小或连线</span><button onclick="zoom(.83)">−</button><span id="pct">44%</span><button onclick="zoom(1.2)">＋</button><button onclick="fit()">适应画布</button></footer>
+<dialog id="dlg"><b>编辑文字</b><textarea id="txt"></textarea><button onclick="dlg.close()">取消</button> <button id="ok">确定</button></dialog>
+<script type="application/json" id="saved">{"pages":[[{"id":"svc","x":795.9003603811221,"y":44.23966408631192,"w":550,"h":66,"t":"Service 层 · 业务编排与结果处理","b":"#162f53","s":"#162f53","f":25,"k":"box","c":"#ffffff","font":"微软雅黑"},{"id":"call","x":840,"y":165,"w":650,"h":66,"t":"① 获取 stream 句柄\r\nawait self.agent.astream_events(...)","b":"#e3efff","s":"#6996dd","f":21,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"graph","x":860,"y":720,"w":1620,"h":800,"t":"async for event in stream\r\n循环消费事件期间，Graph 随拉取逐层执行","b":"transparent","s":"#477ecb","f":21,"k":"frame","c":"#1d4f91","font":"微软雅黑"},{"id":"start","x":254,"y":390,"w":94,"h":94,"t":"START","b":"#d0fae7","s":"#16af80","f":20,"k":"circle","c":"#204982","font":"微软雅黑"},{"id":"route","x":254,"y":528,"w":212,"h":100,"t":"route\n意图识别","b":"#fff3c4","s":"#e5ab23","f":21,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"end","x":840,"y":1040,"w":94,"h":94,"t":"END","b":"#ffe3e2","s":"#e76565","f":20,"k":"circle","c":"#204982","font":"微软雅黑"},{"id":"result","x":840,"y":1165,"w":550,"h":64,"t":"② 正常完成：图到 END 后\r\nawait stream.output() 返回结果","b":"#ffffff","s":"#6996dd","f":21,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"6nzmwwuy4mr","a":"svc","b":"call","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"jprzup9919","a":"call","b":"start","t":"开始消费事件","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"4ssmdr1zzpr","a":"start","b":"route","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"vptm73i6za","a":"end","b":"result","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"r0","x":178,"y":742,"w":90,"h":48,"t":"闲聊","b":"#ffffff","s":"#3986ed","f":20,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"r5xn8uzmtrn","a":"route","b":"r0","t":"","d":true,"m":"branch0","k":"edge","c":"#758aa6","f":15},{"id":"n0","x":178,"y":860,"w":194,"h":96,"t":"闲聊 Agent","b":"#e3efff","s":"#6996dd","f":21,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"k779vmkim07","a":"r0","b":"n0","t":"","d":true,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"y0k3mq7y82","a":"n0","b":"end","t":"","d":false,"m":"exit0","k":"edge","c":"#758aa6","f":15},{"id":"r1","x":510,"y":742,"w":250,"h":48,"t":"保险推荐与条款咨询","b":"#ffffff","s":"#3986ed","f":20,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"umhdrmtbso","a":"route","b":"r1","t":"","d":true,"m":"branch1","k":"edge","c":"#758aa6","f":15},{"id":"n1","x":510,"y":860,"w":340,"h":96,"t":"recommendation_plan\n保险顾问 Agent","b":"#e3efff","s":"#6996dd","f":21,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"pbmpiqtq61b","a":"r1","b":"n1","t":"","d":true,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"sirh5f6anzj","a":"n1","b":"end","t":"","d":false,"m":"exit1","k":"edge","c":"#758aa6","f":15},{"id":"r2","x":836,"y":742,"w":90,"h":48,"t":"理赔","b":"#ffffff","s":"#3986ed","f":20,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"oussbru3b5d","a":"route","b":"r2","t":"","d":true,"m":"branch2","k":"edge","c":"#758aa6","f":15},{"id":"n2","x":836,"y":860,"w":176,"h":96,"t":"claim","b":"#e3efff","s":"#6996dd","f":21,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"iji59mbbw9i","a":"r2","b":"n2","t":"","d":true,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"yjo4f1bazvg","a":"n2","b":"end","t":"","d":false,"m":"exit2","k":"edge","c":"#758aa6","f":15},{"id":"r3","x":1120,"y":742,"w":120,"h":48,"t":"转人工","b":"#ffffff","s":"#3986ed","f":20,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"o9bgupwagur","a":"route","b":"r3","t":"","d":true,"m":"branch3","k":"edge","c":"#758aa6","f":15},{"id":"n3","x":1120,"y":860,"w":254,"h":96,"t":"human_handoff","b":"#e3efff","s":"#6996dd","f":21,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"9gn0ylatd0t","a":"r3","b":"n3","t":"","d":true,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"n3zsung2ie","a":"n3","b":"end","t":"","d":false,"m":"exit3","k":"edge","c":"#758aa6","f":15},{"id":"r4","x":1396,"y":742,"w":90,"h":48,"t":"兜底","b":"#ffffff","s":"#3986ed","f":20,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"fr4glss6bpp","a":"route","b":"r4","t":"","d":true,"m":"branch4","k":"edge","c":"#758aa6","f":15},{"id":"n4","x":1396,"y":860,"w":186,"h":96,"t":"fallback","b":"#e3efff","s":"#6996dd","f":21,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"adqniw33w0g","a":"r4","b":"n4","t":"","d":true,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"wfb0je0epv","a":"n4","b":"end","t":"","d":false,"m":"exit4","k":"edge","c":"#758aa6","f":15},{"id":"r5","x":1540,"y":742,"w":134,"h":48,"t":"固定回复","b":"#ffffff","s":"#3986ed","f":20,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"ekc5v6kkd4r","a":"route","b":"r5","t":"","d":true,"m":"branch5","k":"edge","c":"#758aa6","f":15},{"id":"886en3gck6k","a":"r5","b":"end","t":"","d":true,"m":"exit5","k":"edge","c":"#758aa6","f":15}],[{"id":"init","x":454.40000000000003,"y":20.25,"w":325,"h":100,"t":"初始化\nsources = {}\nsearched_this_turn = False","b":"#edf2fa","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"loop","x":454.40000000000003,"y":168.75,"w":325,"h":100,"t":"遍历消息\nfor message in messages:","b":"#edf2fa","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"type","x":454.40000000000003,"y":317.25,"w":325,"h":100,"t":"判断消息类型\nisinstance(message, ...)","b":"#fff2cf","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"human","x":44.800000000000004,"y":472.50000000000006,"w":325,"h":100,"t":"① HumanMessage\nsearched_this_turn = False","b":"#deebff","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"hyield","x":44.800000000000004,"y":634.5,"w":325,"h":100,"t":"输出用户消息\nyield message, {}","b":"#deebff","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"tool","x":454.40000000000003,"y":472.50000000000006,"w":325,"h":100,"t":"② ToolMessage\nname == \"query_product_clause\"","b":"#daf7ea","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"first","x":454.40000000000003,"y":621,"w":325,"h":100,"t":"本轮首次检索？\nif not searched_this_turn:","b":"#daf7ea","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"clear","x":454.40000000000003,"y":769.5,"w":325,"h":100,"t":"清空旧来源\nsources = {}\nsearched_this_turn = True","b":"#daf7ea","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"parse","x":454.40000000000003,"y":931.5000000000001,"w":325,"h":100,"t":"反序列化\njson.loads(message.text)","b":"#daf7ea","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"continue","x":44.800000000000004,"y":931.5000000000001,"w":325,"h":100,"t":"解析失败\ncontinue","b":"#ffe5e5","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"valid","x":454.40000000000003,"y":1080,"w":325,"h":100,"t":"判断结果类型\nisinstance(result, dict)","b":"#daf7ea","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"update","x":454.40000000000003,"y":1228.5,"w":325,"h":100,"t":"收集有效条款\nsources.update({...})","b":"#daf7ea","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"ai","x":864,"y":472.50000000000006,"w":325,"h":100,"t":"③ AIMessage\nand message.text","b":"#efe7ff","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"match","x":864,"y":621,"w":325,"h":100,"t":"提取引用编号\nREFERENCE.findall(message.text)","b":"#efe7ff","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"cited","x":864,"y":769.5,"w":325,"h":100,"t":"匹配条款来源\ncited = {key: sources[key] ...}","b":"#efe7ff","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"fallback","x":864,"y":931.5000000000001,"w":325,"h":100,"t":"是否需要兜底？\nsearched_this_turn\nand not message.tool_calls\nand not cited","b":"#fff2cf","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"copy","x":864,"y":1107,"w":325,"h":100,"t":"兜底提供全部来源\ncited = sources.copy()","b":"#efe7ff","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"ayield","x":864,"y":1255.5,"w":325,"h":100,"t":"输出 AI 消息\nyield message, cited","b":"#efe7ff","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"end","x":864,"y":168.75,"w":325,"h":100,"t":"结束\nStopIteration","b":"#edf2fa","s":"#94afcb","f":16,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"pfg4ct6ab9p","a":"init","b":"loop","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"0sjjfcjuzkc","a":"loop","b":"type","t":"有消息","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"634rdnz59oj","a":"loop","b":"end","t":"遍历完成","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"qwp9bc2gja","a":"type","b":"human","t":"用户","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"8k10favey5h","a":"type","b":"tool","t":"工具","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"o0zezkslddg","a":"type","b":"ai","t":"AI","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"wouldtxo07","a":"human","b":"hyield","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"g7ek4dbq5ew","a":"hyield","b":"loop","t":"下一条","d":false,"m":"left","k":"edge","c":"#758aa6","f":15},{"id":"aa6gqsl61yf","a":"tool","b":"first","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"sll39n6msqe","a":"first","b":"clear","t":"是","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"x8rwnmqqdx","a":"first","b":"parse","t":"否","d":false,"m":"skip","k":"edge","c":"#758aa6","f":15},{"id":"j5j16k860da","a":"clear","b":"parse","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"bdigtngxr6l","a":"parse","b":"continue","t":"JSONDecodeError","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"dysz690roe5","a":"continue","b":"loop","t":"continue","d":false,"m":"farleft","k":"edge","c":"#758aa6","f":15},{"id":"6b1e12twl3w","a":"parse","b":"valid","t":"成功","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"u0t5tnvq64l","a":"valid","b":"update","t":"是","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"ujqf2knjpdj","a":"valid","b":"loop","t":"否","d":false,"m":"midleft","k":"edge","c":"#758aa6","f":15},{"id":"vpk9d6n7qb","a":"update","b":"loop","t":"下一条","d":false,"m":"midright","k":"edge","c":"#758aa6","f":15},{"id":"y89es53epzc","a":"ai","b":"match","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"4suxlc29fjf","a":"match","b":"cited","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"xlq4vre5c5","a":"cited","b":"fallback","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e321yizulgb","a":"fallback","b":"copy","t":"是","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"90nm9hlizxa","a":"fallback","b":"ayield","t":"否","d":false,"m":"right","k":"edge","c":"#758aa6","f":15},{"id":"yodkl1hw9j","a":"copy","b":"ayield","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"8ewthfd2vmu","a":"ayield","b":"loop","t":"下一条","d":false,"m":"farright","k":"edge","c":"#758aa6","f":15},{"id":"9d9c1yp7b2r","a":"type","b":"loop","t":"其他","d":false,"m":"other","k":"edge","c":"#758aa6","f":15}],[{"id":"u1","x":130,"y":170,"w":180,"h":94,"t":"用户输入\r\nmessage","b":"#d0fae7","s":"#16af80","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"svc1","x":365,"y":170,"w":220,"h":104,"t":"Service 调用\r\nagent.astream_events()","b":"#ffffff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"handle","x":635,"y":170,"w":250,"h":104,"t":"先返回 stream 句柄\r\n不是图的最终结果","b":"#e3efff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"consume","x":940,"y":170,"w":280,"h":110,"t":"async for event in stream\r\n消费事件、驱动图执行","b":"#e3efff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"route","x":1270,"y":170,"w":230,"h":100,"t":"START → route\r\n→ recommendation_plan","b":"#e3efff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"tool","x":1560,"y":170,"w":220,"h":100,"t":"Agent 调用\r\nsave_insurance_plan","b":"#e3efff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"pause","x":1560,"y":410,"w":250,"h":112,"t":"interrupt(payload)\r\n保存 checkpoint，图暂停","b":"#fff3c4","s":"#e5ab23","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"streamstop","x":1270,"y":410,"w":250,"h":116,"t":"当前事件流停止\r\n图还没到 END","b":"#fff3c4","s":"#e5ab23","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"readinterrupt","x":970,"y":410,"w":250,"h":116,"t":"Service 读取中断内容\r\nawait stream.interrupts()","b":"#ffffff","s":"#e5ab23","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"sse","x":675,"y":410,"w":250,"h":116,"t":"发送 SSE: interrupt + done\r\n本次请求返回","b":"#ffffff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"frontend","x":380,"y":410,"w":250,"h":116,"t":"前端收到 payload\r\n展示确认卡片","b":"#e3efff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"decision","x":115,"y":410,"w":220,"h":100,"t":"用户选择\r\napprove / reject","b":"#d0fae7","s":"#16af80","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"request2","x":365,"y":690,"w":250,"h":112,"t":"第二次请求\r\n同一 thread_id + decision","b":"#ffffff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"resume_cmd","x":675,"y":690,"w":250,"h":112,"t":"Service 使用\r\nCommand(resume=decision)","b":"#ffffff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"resume_point","x":990,"y":690,"w":300,"h":122,"t":"恢复保存的图状态\r\ninterrupt() 返回 decision","b":"#e3efff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"approve_reject","x":1360,"y":690,"w":300,"h":122,"t":"approve → add_plan() 保存\r\nreject → 返回取消结果","b":"#fff3c4","s":"#e5ab23","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"continue","x":1360,"y":960,"w":300,"h":100,"t":"工具返回\r\nAgent / Graph 继续执行","b":"#e3efff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"end2","x":1020,"y":960,"w":110,"h":110,"t":"END","b":"#ffe3e2","s":"#e76565","f":20,"k":"circle","c":"#204982","font":"微软雅黑"},{"id":"output2","x":680,"y":960,"w":260,"h":100,"t":"无新中断时\r\nawait stream.output()","b":"#ffffff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"done2","x":380,"y":960,"w":240,"h":100,"t":"Service 补齐最终消息\r\n发送 SSE done","b":"#ffffff","s":"#6996dd","f":18,"k":"box","c":"#204982","font":"微软雅黑"},{"id":"e1","a":"u1","b":"svc1","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e2","a":"svc1","b":"handle","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e3","a":"handle","b":"consume","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e4","a":"consume","b":"route","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e5","a":"route","b":"tool","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e6","a":"tool","b":"pause","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e7","a":"pause","b":"streamstop","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e8","a":"streamstop","b":"readinterrupt","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e9","a":"readinterrupt","b":"sse","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e10","a":"sse","b":"frontend","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e11","a":"frontend","b":"decision","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e12","a":"decision","b":"request2","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e13","a":"request2","b":"resume_cmd","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e14","a":"resume_cmd","b":"resume_point","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e15","a":"resume_point","b":"approve_reject","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e16","a":"approve_reject","b":"continue","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e17","a":"continue","b":"end2","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e18","a":"end2","b":"output2","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15},{"id":"e19","a":"output2","b":"done2","t":"","d":false,"m":"","k":"edge","c":"#758aa6","f":15}],[]],"idx":0}</script>
+<script>
+const data=[
+['init',355,15,'gray','初始化','sources = {}\nsearched_this_turn = False','创建来源字典和本轮检索标记。'],
+['loop',355,125,'gray','遍历消息','for message in messages:','取出下一条消息。所有消息处理完毕后结束生成器。'],
+['type',355,235,'orange','判断消息类型','isinstance(message, ...)','依次检查用户消息、条款工具消息和带文本的 AI 消息。其他消息直接进入下一轮。'],
+['human',35,350,'blue','① HumanMessage','searched_this_turn = False','新一轮对话开始。重置检索标记，保留上轮 sources，方便追问。'],
+['hyield',35,470,'blue','输出用户消息','yield message, {}','向调用方产出用户消息和空字典。调用方继续迭代后，函数才继续执行。'],
+['tool',355,350,'green','② ToolMessage','name == "query_product_clause"','只处理保险条款检索工具返回的消息。'],
+['first',355,460,'green','本轮首次检索？','if not searched_this_turn:','首次检索需要清空上一轮来源。同一轮再次检索则直接解析结果。'],
+['clear',355,570,'green','清空旧来源','sources = {}\nsearched_this_turn = True','即使本次检索失败，也不会继续使用上一轮的旧条款。'],
+['parse',355,690,'green','反序列化','json.loads(message.text)','将工具返回的 JSON 字符串转成 Python 对象。'],
+['continue',35,690,'red','解析失败','continue','跳过本次循环剩余代码，直接回到 for message in messages，获取下一条消息。'],
+['valid',355,800,'green','判断结果类型','isinstance(result, dict)','仅处理字典格式的数据，其他类型直接进入下一次循环。'],
+['update',355,910,'green','收集有效条款','sources.update({...})','过滤没有 content 的条款，将有效条款加入 sources。这里不执行 yield。'],
+['ai',675,350,'purple','③ AIMessage','and message.text','只处理包含文本的 AI 消息。'],
+['match',675,460,'purple','提取引用编号','REFERENCE.findall(message.text)','例如从回答中的 [ref-001] 提取 ref-001。'],
+['cited',675,570,'purple','匹配条款来源','cited = {key: sources[key] ...}','根据引用编号，从 sources 中提取实际引用的条款。'],
+['fallback',675,690,'orange','是否需要兜底？','searched_this_turn\nand not message.tool_calls\nand not cited','本轮检索过、当前 AI 消息没有工具调用、又没有匹配到引用时，使用全部有效来源。'],
+['copy',675,820,'purple','兜底提供全部来源','cited = sources.copy()','浅拷贝当前来源字典，供用户核对。'],
+['ayield',675,930,'purple','输出 AI 消息','yield message, cited','向调用方产出 AI 消息和对应的条款来源。'],
+['end',675,125,'gray','结束','StopIteration','消息遍历完成，生成器结束。']
+];
+const links=[
+['init','loop',''],['loop','type','有消息'],['loop','end','遍历完成'],
+['type','human','用户'],['type','tool','工具'],['type','ai','AI'],
+['human','hyield',''],['hyield','loop','下一条','left'],
+['tool','first',''],['first','clear','是'],['first','parse','否','skip'],
+['clear','parse',''],['parse','continue','JSONDecodeError'],
+['continue','loop','continue','farleft'],['parse','valid','成功'],
+['valid','update','是'],['valid','loop','否','midleft'],
+['update','loop','下一条','midright'],
+['ai','match',''],['match','cited',''],['cited','fallback',''],
+['fallback','copy','是'],['fallback','ayield','否','right'],
+['copy','ayield',''],['ayield','loop','下一条','farright'],
+['type','loop','其他','other']
+];
+
+const $=s=>document.getElementById(s),v=$('view'),W=$('world'),initial=JSON.parse($('saved').textContent)
+let pages=initial?.pages||[[],[],[]],idx=initial?.idx||0,A=pages[idx],sel=[],past=[],future=[],clip=[],drag,z=1,X=0,Y=0,wire=false
+const uid=()=>Math.random().toString(36).slice(2),get=id=>A.find(n=>n.id===id),chosen=()=>A.filter(n=>sel.includes(n.id)),copy=a=>JSON.parse(JSON.stringify(a))
+function node(id,x,y,w,h,t,b='#e3efff',s='#6996dd',f=21,k='box'){A.push({id,x,y,w,h,t,b,s,f,k,c:'#204982',font:'微软雅黑'})}
+function edge(a,b,t='',d=false,m=''){A.push({id:uid(),a,b,t,d,m,k:'edge',c:'#758aa6',f:15})}
+if(!initial){
+node('svc',840,45,550,66,'Service 层 · 业务编排与结果处理','#162f53','#162f53',25);A[0].c='#ffffff'
+node('call',840,165,650,66,'① 调用图执行   await self.agent.astream_events()')
+node('graph',840,286,408,66,'图（LangGraph）','#ffffff')
+node('start',254,390,94,94,'START','#d0fae7','#16af80',20,'circle')
+node('route',254,528,212,100,'route\n意图识别','#fff3c4','#e5ab23')
+node('end',840,1040,94,94,'END','#ffe3e2','#e76565',20,'circle')
+node('result',840,1165,550,64,'② 图执行结束，返回结果','#ffffff')
+for(let [a,b] of [['svc','call'],['call','graph'],['graph','start'],['start','route'],['end','result']])edge(a,b)
+;[178,510,836,1120,1396,1540].forEach((x,i)=>{
+node('r'+i,x,742,[90,250,90,120,90,134][i],48,['闲聊','保险推荐与条款咨询','理赔','转人工','兜底','固定回复'][i],'#ffffff','#3986ed',20)
+edge('route','r'+i,'',true,'branch'+i)
+if(i===5)return edge('r5','end','',true,'exit5')
+node('n'+i,x,860,[194,340,176,254,186][i],96,['闲聊 Agent','recommendation_plan\n保险顾问 Agent','claim','human_handoff','fallback'][i])
+edge('r'+i,'n'+i,'',true);edge('n'+i,'end','',false,'exit'+i)
+})
+A=pages[1];for(let [id,x,y,col,t,code] of data)node(id,x*1.28,y*1.35,325,100,t+'\n'+code,({gray:'#edf2fa',orange:'#fff2cf',green:'#daf7ea',purple:'#efe7ff',red:'#ffe5e5',blue:'#deebff'})[col],'#94afcb',16)
+for(let [a,b,t,m] of links)edge(a,b,t,false,m)
+A=pages[0]}
+const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+function label(n,x,y){let lines=n.t.split('\n');return lines.map((l,i)=>'<text x="'+x+'" y="'+(y+(i-(lines.length-1)/2)*n.f*1.23+n.f*.33)+'" font-family="'+esc(n.font||'system-ui')+',sans-serif" font-size="'+n.f+'" font-weight="600" fill="'+n.c+'">'+esc(l)+'</text>').join('')}
+function point(a){return typeof a==='string'?get(a):a}
+function route(n){
+let a=point(n.a),b=point(n.b),x=a.x,y=a.y,u=b.x,v=b.y,m=n.m||'',j=+m.slice(-1),side=m&&!/branch|exit/.test(m)
+if(side){let sign=['left','farleft','midleft','other'].includes(m)?-1:1
+x+=sign*(a.w||0)/2;u+=sign*(b.w||0)/2
+let k=(sign<0?Math.min(x,u):Math.max(x,u))+sign*(45+(['left','right','skip','other','midleft','midright','farleft','farright'].indexOf(m)+1)*17)
+if(m.includes('mid')||m==='other')k=sign<0?214+(m==='other'?35:0):652
+return [[x,y],[k,y],[k,v],[u,v]]}
+if(Math.abs(v-y)<10&&x!==u){let s=Math.sign(u-x);return [[x+s*(a.w||0)/2,y],[u-s*(b.w||0)/2,v]]}
+let s=v>=y?1:-1;y+=s*(a.h||0)/2;v-=s*(b.h||0)/2
+let mid=(y+v)/2
+if(m.startsWith('branch')){x+=(j-2.5)*30;mid=y+(v-y)*(.85-j*.14)}
+if(m.startsWith('exit')){u+=(j-2)*14;mid=v-(v-y)*([.22,.55,.5,.55,.22,.09][j])}
+return [[x,y],[x,mid],[u,mid],[u,v]]}
+function dot(p,k){return '<circle data-pin="'+k+'" cx="'+p[0]+'" cy="'+p[1]+'" r="'+6/z+'" fill="#216aff" stroke="white" style="cursor:crosshair"/>'}
+function render(){
+let html='',pins=''
+for(let n of [...A.filter(n=>n.k==='edge'),...A.filter(n=>n.k!=='edge')]){
+let on=sel.includes(n.id),{x,y,w,h}=n
+if(n.k==='frame'){let top=y-h/2,capW=Math.min(w-60,860),capH=68;html+='<g pointer-events="none"><rect x="'+(x-w/2)+'" y="'+top+'" width="'+w+'" height="'+h+'" rx="24" fill="none" stroke="'+n.s+'" stroke-width="3" stroke-dasharray="12 9"/>';html+='<rect x="'+(x-capW/2)+'" y="'+(top+2)+'" width="'+capW+'" height="'+capH+'" rx="14" fill="#f6f9fe" stroke="'+n.s+'" stroke-width="2"/>';html+=label(n,x,top+37);html+='</g>';continue}
+html+='<g data-id="'+n.id+'">'
+if(n.k==='edge'){let p=route(n),d='M'+p.join(' L'),q=p.length/2,l=(p[q-1][0]+p[q][0])/2,r=(p[q-1][1]+p[q][1])/2
+html+='<path d="'+d+'" fill="none" stroke="transparent" stroke-width="'+12/z+'"/><path d="'+d+'" fill="none" stroke="'+(on?'#1763ff':n.c)+'" stroke-width="'+(on?4:2.3)+'" stroke-dasharray="'+(n.d?'6 5':'none')+'" marker-end="url(#tip)"/>'
+if(n.t)html+='<g style="paint-order:stroke;stroke:#f6f9fe;stroke-width:5">'+label(n,l,r)+'</g>'
+if(on&&sel.length===1)pins=dot(p[0],'a')+dot(p.at(-1),'b')
+}else{html+='<rect x="'+(x-w/2)+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" rx="'+(n.k==='circle'?Math.min(w,h)/2:17)+'" fill="'+(n.k==='text'?'transparent':n.b)+'" stroke="'+(on?'#155fff':n.k==='text'?'none':n.s)+'" stroke-width="'+(on?4:2)+'"/>'+label(n,x,y)
+if(on&&sel.length===1)pins=dot([x+w/2,y+h/2],'resize')}
+html+='</g>'}
+W.innerHTML=html+pins;transform()
+let n=get(sel[0]);if(n){$('size').value=n.f;$('font').value=n.font||'微软雅黑';$('color').value=n.c;$('fill').value=n.b||'#ffffff'}
+}
+function transform(){W.setAttribute('transform','translate('+X+' '+Y+') scale('+z+')');v.style.backgroundPosition=X+'px '+Y+'px';v.style.backgroundSize=24*z+'px '+24*z+'px';$('pct').textContent=Math.round(z*100)+'%'}
+function fit(){let a=A.flatMap(n=>n.k==='edge'?route(n).map(([x,y])=>({x,y,w:0,h:0})):[n]);let l=a.length?Math.min(...a.map(n=>n.x-n.w/2)):0,r=a.length?Math.max(...a.map(n=>n.x+n.w/2)):0,t=a.length?Math.min(...a.map(n=>n.y-n.h/2)):0,b=a.length?Math.max(...a.map(n=>n.y+n.h/2)):0
+z=Math.max(.01,Math.min(1,(v.clientWidth-50)/(r-l||1),(v.clientHeight-38)/(b-t||1)));X=(v.clientWidth-(l+r)*z)/2;Y=(v.clientHeight-(b+t)*z)/2;render()}
+function zoom(f,x=v.clientWidth/2,y=v.clientHeight/2){let s=Math.min(6,Math.max(.01,z*f))/z;X=x-(x-X)*s;Y=y-(y-Y)*s;z*=s;render()}
+const pos=e=>({x:(e.clientX-v.getBoundingClientRect().left-X)/z,y:(e.clientY-v.getBoundingClientRect().top-Y)/z})
+v.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0013),e.clientX,e.clientY-v.getBoundingClientRect().top)}
+function mark(){past.push(copy(A));if(past.length>100)past.shift();future=[]}
+function restore(a,b){if(!a.length)return;b.push(A);pages[idx]=A=a.pop();sel=[];render()}
+$('back').onclick=()=>restore(past,future);$('forward').onclick=()=>restore(future,past)
+function snap(p,other){return A.findLast(n=>n.k!=='edge'&&n.id!==other&&Math.abs(p.x-n.x)<=n.w/2+7/z&&Math.abs(p.y-n.y)<=n.h/2+7/z)?.id||p}
+function toggle(){wire=!wire;$('link').classList.toggle('on',wire);v.style.cursor=wire?'crosshair':'grab';$('hint').textContent=wire?'从起点拖到终点，松开吸附到节点':'拖空白平移 · 滚轮缩放 · 双击改字 · Shift 多选 · 拖蓝点调整大小或连线'}
+$('link').onclick=toggle
+let lastHit;v.onpointerdown=e=>{
+let p=pos(e),id=e.target.closest('[data-id]')?.dataset.id,k=e.target.dataset.pin
+if(id&&!wire&&lastHit?.id===id&&e.timeStamp-lastHit.time<400&&Math.hypot(e.clientX-lastHit.x,e.clientY-lastHit.y)<5){sel=[id];lastHit=null;render();edit();return}lastHit={id,time:e.timeStamp,x:e.clientX,y:e.clientY}
+v.setPointerCapture(e.pointerId)
+if(wire){mark();edge(snap(p),p);sel=[A.at(-1).id];k='b';toggle()}
+else if(!k){if(!id)sel=[];else if(e.shiftKey)sel=sel.includes(id)?sel.filter(i=>i!==id):sel.concat(id);else if(!sel.includes(id))sel=[id]}
+drag={p,k,pan:!id&&!k,x:e.clientX,y:e.clientY,changed:false};render()}
+v.onpointermove=e=>{if(!drag)return
+let d=drag,p=pos(e),dx=p.x-d.p.x,dy=p.y-d.p.y
+if(d.pan){X+=e.clientX-d.x;Y+=e.clientY-d.y;d.x=e.clientX;d.y=e.clientY;transform();return}
+if(!dx&&!dy)return
+if(!d.changed){mark();d.changed=true}
+let n=get(sel[0])
+if(d.k==='resize'){n.w=Math.max(36,2*(p.x-n.x));n.h=Math.max(30,2*(p.y-n.y))}
+else if(d.k){n.m='';n[d.k]=snap(p,n[d.k==='a'?'b':'a'])}
+else for(let o of chosen()){if(o.k!=='edge'){o.x+=dx;o.y+=dy}else if(!sel.includes(o.a)&&!sel.includes(o.b)){let path=route(o);o.m='';for(let [key,[x,y]] of [['a',path[0]],['b',path.at(-1)]])o[key]={x:x+dx,y:y+dy}}}
+d.p=p;render()}
+v.onlostpointercapture=v.onpointerup=()=>drag=null
+function add(k){mark();node(uid(),(v.clientWidth/2-X)/z,(v.clientHeight/2-Y)/z,k==='circle'?110:220,k==='circle'?110:76,'双击改字','#e5efff','#5894e8',20,k);sel=[A.at(-1).id];render()}
+function edit(){let n=get(sel[0]);if(!n)return;$('txt').value=n.t;$('dlg').showModal();$('txt').select()}
+$('edit').onclick=edit
+function grow(n){if(n.k==='edge')return;let lines=n.t.split('\n');n.h=Math.max(n.h,lines.length*n.f*1.3+18);n.w=Math.max(n.w,...lines.map(l=>[...l].reduce((a,c)=>a+(c.charCodeAt(0)>255?1:.61),0)*n.f+28))}
+$('ok').onclick=()=>{mark();let n=get(sel[0]);n.t=$('txt').value;grow(n);$('dlg').close();render()}
+for(let [id,key] of Object.entries({size:'f',color:'c',fill:'b',font:'font'}))$(id).onchange=e=>{mark();let value=e.target.value;for(let n of chosen()){n[key]=key==='f'?Math.min(120,Math.max(8,+value)):value;grow(n)}render()}
+$('dash').onclick=()=>{mark();chosen().forEach(o=>o.d=!o.d);render()}
+function capture(){clip=copy(A.filter(n=>sel.includes(n.id)||sel.includes(n.a)&&sel.includes(n.b)));for(let n of clip)if(n.k==='edge'){let path=route(n);for(let k of ['a','b'])if(!sel.includes(n[k])){let [x,y]=k==='a'?path[0]:path.at(-1);n[k]={x,y};n.m=''}}}
+function paste(){if(!clip.length)return;mark();let map=new Map(clip.map(n=>[n.id,uid()]));sel=[...map.values()];for(let n of clip){for(let p of n.k==='edge'?[n.a,n.b]:[n])if(typeof p==='object'){p.x+=30;p.y+=30}let o=copy(n);o.id=map.get(n.id);if(n.k==='edge')for(let k of ['a','b'])o[k]=map.get(n[k])||o[k];A.push(o)}render()}
+$('dup').onclick=()=>{capture();paste()}
+$('del').onclick=()=>{mark();pages[idx]=A=A.filter(n=>![n.id,n.a,n.b].some(i=>sel.includes(i)));sel=[];render()}
+onkeydown=e=>{if(e.target.matches('input,textarea,select')||$('dlg').open)return;let k=e.key.toLowerCase(),fn=e.ctrlKey||e.metaKey?({c:capture,v:paste,d:$('dup').onclick,z:e.shiftKey?$('forward').onclick:$('back').onclick,y:$('forward').onclick,s:save})[k]:({delete:$('del').onclick,backspace:$('del').onclick,escape:()=>{if(wire)toggle();sel=[];render()}})[k];if(fn){e.preventDefault();fn()}}
+$('page').value=$('page').options[idx].value
+$('page').onchange=e=>{idx=e.target.selectedIndex;A=pages[idx];sel=[];past=[];future=[];fit()}
+function save(){let doc=document.documentElement.cloneNode(true);doc.querySelector('#saved').textContent=JSON.stringify({pages,idx}).replaceAll('<','\\u003c');doc.querySelector('#world').innerHTML='';let a=document.createElement('a');a.download='我的流程画布.html';a.href=URL.createObjectURL(new Blob(['<!doctype html>'+doc.outerHTML],{type:'text/html;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('save').onclick=save;onresize=fit;fit()
+</script>
+<script>globalThis.__codexVisualizationInitialGlobals={"statePersistence":"none","stateModelContext":"none","visualizationStyleVariables":{"--accent":"rgb(232, 243, 254)","--accent-foreground":"rgb(44, 103, 197)","--background":"rgb(252, 252, 252)","--border":"rgba(0, 0, 0, 0.1)","--border-strong":"rgba(0, 0, 0, 0.15)","--card":"color-mix(in oklab, rgb(13, 13, 13) 5%, transparent)","--card-foreground":"rgb(13, 13, 13)","--corner-shape":"round","--control-spacing":"12px","--cursor-interaction":"pointer","--destructive":"rgb(146, 59, 15)","--font-mono":"ui-monospace, SFMono-Regular, \"SF Mono\", menlo, consolas, \"Liberation Mono\", monospace","--font-sans":"-apple-system-body, ui-sans-serif, -apple-system, system-ui, \"Segoe UI\", Helvetica, \"Apple Color Emoji\", Arial, sans-serif, \"Segoe UI Emoji\", \"Segoe UI Symbol\"","--font-size-base":"16px","--font-weight-normal":"400","--foreground":"rgb(13, 13, 13)","--input":"rgba(0, 0, 0, 0.15)","--muted":"color-mix(in srgb, rgb(13, 13, 13) 10%, transparent)","--muted-foreground":"rgb(143, 143, 143)","--popover":"rgb(255, 255, 255)","--popover-foreground":"rgb(13, 13, 13)","--primary":"rgb(44, 103, 197)","--primary-foreground":"rgb(255, 255, 255)","--radius":"8px","--radius-2xl":"16px","--radius-lg":"8px","--radius-md":"6px","--radius-sm":"4px","--ring":"rgb(58, 131, 247)","--secondary":"rgb(243, 243, 243)","--secondary-foreground":"rgb(13, 13, 13)","--blue":"rgb(2, 133, 255)","--orange":"rgb(251, 106, 34)","--green":"rgb(4, 184, 76)","--red":"rgb(250, 66, 62)","--purple":"rgb(146, 79, 247)","--yellow":"rgb(255, 195, 0)","--visualize-paint-gutter":"0px","--viz-series-1":"rgb(44, 103, 197)","--viz-series-2":"#f2893c","--viz-series-3":"#5ec978","--viz-series-4":"#ea77b0","--viz-series-5":"#9a7aeb","--viz-series-6":"#3db9b0"},"visualizationTheme":"light"};</script>
+<style id="codex-visualization-host-theme">
+:root {}
+</style>
+<script>
+(() => {
+  // Host colors are defaults; later authored styles can give the same names
+  // their own meaning (for example, --muted as a chart's label color).
+  const hostStyles = document.getElementById("codex-visualization-host-theme");
+  const hostStyle = hostStyles.sheet.cssRules[0].style;
+  // Typography, geometry and interaction cursors still follow the host.
+  const styleForProperty = (property) =>
+    /^--(?:font-|radius|corner-shape$|control-spacing$|cursor-interaction$|icon-size$|page-content-inline-inset$|page-header-clearance$|text-page-body$|visualize-paint-gutter$)/.test(property)
+      ? document.documentElement.style
+      : hostStyle;
+  const initialGlobals =
+    globalThis.__codexVisualizationInitialGlobals ?? globalThis.openai;
+  delete globalThis.__codexVisualizationInitialGlobals;
+  if (initialGlobals?.statePersistence != null) {
+    globalThis.openai ??= {};
+    globalThis.openai.statePersistence = initialGlobals.statePersistence;
+    globalThis.openai.stateModelContext = initialGlobals.stateModelContext ?? "none";
+  }
+  if (!false) {
+    return;
+  }
+  let appliedProperties = [];
+  const applyHostStyleVariables = (styleVariables) => {
+    if (styleVariables == null || typeof styleVariables !== "object") {
+      return;
+    }
+    document.documentElement.toggleAttribute(
+      "data-visualize-page-inline-inset", typeof styleVariables["--page-content-inline-inset"] === "string",
+    );
+    document.documentElement.toggleAttribute(
+      "data-visualize-page-header", typeof styleVariables["--page-header-clearance"] === "string",
+    );
+    document.documentElement.toggleAttribute(
+      "data-visualize-live", typeof styleVariables["--font-line-height-base"] === "string",
+    );
+    for (const property of appliedProperties) {
+      styleForProperty(property).removeProperty(property);
+    }
+    appliedProperties = [];
+    for (const [property, value] of Object.entries(styleVariables)) {
+      if (property.startsWith("--") && typeof value === "string") {
+        styleForProperty(property).setProperty(property, value);
+        appliedProperties.push(property);
+      }
+    }
+  };
+
+  const syncHostStyles = (globals) => {
+    applyHostStyleVariables(globals?.visualizationStyleVariables);
+    if (globals?.visualizationTheme != null) {
+      hostStyles.dataset.visualizationTheme = globals.visualizationTheme;
+    }
+    const sandboxDocument = globalThis.frameElement?.ownerDocument;
+    if (sandboxDocument != null && globals?.visualizationTheme != null) {
+      let colorSchemeMeta = sandboxDocument.querySelector(
+        'meta[name="color-scheme"]',
+      );
+      if (colorSchemeMeta == null) {
+        colorSchemeMeta = sandboxDocument.createElement("meta");
+        colorSchemeMeta.name = "color-scheme";
+        sandboxDocument.head.appendChild(colorSchemeMeta);
+      }
+      colorSchemeMeta.content = globals.visualizationTheme;
+      sandboxDocument.documentElement.style.colorScheme =
+        globals.visualizationTheme;
+      sandboxDocument.documentElement.style.backgroundColor =
+        false
+          ? "transparent"
+          : hostStyle.getPropertyValue("--background");
+    }
+  };
+
+  syncHostStyles(initialGlobals);
+  globalThis.addEventListener("openai:set_globals", (event) => {
+    syncHostStyles(event.detail?.globals);
+  });
+})();
+</script>
+
+
+
+
+
+
+<script>
+(() => {
+  const reportEnvironmentError = (value) => {
+    globalThis[Symbol.for("openai.visualize.readiness")]?.onError?.();
+    const error = value instanceof Error ? value : new Error(String(value));
+    void globalThis.openai
+      .callTool(
+        "__codex_inline_visualization_error__",
+        {
+          message: error.message,
+          name: error.name,
+          stack: error.stack,
+        },
+      )
+      .catch(() => {});
+  };
+  const scriptSourceForRepair = (source) => {
+    if (!source) { return ""; }
+    try {
+      const base = new globalThis.URL("https://visualization.invalid/");
+      const url = new globalThis.URL(source, base);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        return url.protocol;
+      }
+      url.username = "";
+      url.password = "";
+      url.search = "";
+      url.hash = "";
+      if (url.origin === base.origin && !source.startsWith("//")) {
+        return url.pathname;
+      }
+      return url.href;
+    } catch {
+      return "";
+    }
+  };
+
+  globalThis.addEventListener("error", (event) => {
+    if (event.target?.localName === "script") {
+      // A script's own onerror may render a fallback or load an alternative.
+      // Let that handler run; failures it throws still reach the global error path.
+      const handlesError = typeof event.target.onerror === "function";
+      globalThis.queueMicrotask(() => {
+        if (!handlesError && !event.defaultPrevented) {
+          const source = scriptSourceForRepair(
+            event.target.getAttribute("src")?.trim().slice(0, 2048),
+          );
+          const error = new Error(source
+            ? "Visualization script could not be loaded: " + source
+            : "Visualization script could not be loaded");
+          error.name = "VisualizationScriptLoadError";
+          reportEnvironmentError(error);
+        }
+      });
+    } else if (event.target === globalThis) {
+      // The browser defers resize notifications to another frame; no script threw.
+      if (event.error == null && (
+        event.message === "ResizeObserver loop completed with undelivered notifications." ||
+        event.message === "ResizeObserver loop limit exceeded"
+      )) {
+        return;
+      }
+      reportEnvironmentError(event.error ?? event.message);
+    }
+  }, true);
+  globalThis.addEventListener("unhandledrejection", (event) => {
+    reportEnvironmentError(event.reason);
+  });
+})();
+</script>
+<script id="codex-visualization-variants">
+(() => {
+  let previousSnapshot = "[]";
+  let roots = [];
+  const report = () => {
+    roots = Array.from(
+      document.querySelectorAll(".viz-carousel[data-active-variant]"),
+    ).slice(0, 32);
+    const selectedVariants = roots.flatMap((root, carousel) => {
+      const variant = root.dataset.activeVariant;
+      const label = root.getAttribute("aria-label")?.slice(0, 256);
+      return variant ? [{
+        carousel,
+        ...(label == null ? {} : { label }),
+        variant: variant.slice(0, 256),
+      }] : [];
+    });
+    const snapshot = JSON.stringify(selectedVariants);
+    if (snapshot !== previousSnapshot) {
+      previousSnapshot = snapshot;
+      void globalThis.openai.callTool("__codex_visualization_annotations__", {
+        type: "variants",
+        selectedVariants,
+      }).catch(() => {});
+    }
+  };
+  const observer = new MutationObserver((records) => {
+    if (records.some((record) => record.type === "attributes") || roots.some((root) => !root.isConnected)) {
+      report();
+    }
+  });
+  observer.observe(document, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-active-variant"],
+  });
+  report();
+  globalThis.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+})();
+</script>
+<script>
+(() => {
+  const selectorInRoot = (target, root) => {
+    const parts = [];
+    for (let element = target; element != null && parts.length < 64; element = element.parentElement) {
+      const id = element.id && globalThis.CSS?.escape?.(element.id);
+      if (id && id.length <= 256) {
+        const selector = ["#" + id, ...parts].join(" > ");
+        const matches = root.querySelectorAll(selector);
+        if (matches.length === 1 && matches[0] === target) {
+          return selector;
+        }
+      }
+      let index = 1;
+      for (let sibling = element.previousElementSibling; sibling != null; sibling = sibling.previousElementSibling) {
+        if (sibling.localName === element.localName) { index += 1; }
+      }
+      const tag = globalThis.CSS?.escape?.(element.localName) ?? element.localName;
+      parts.unshift(tag + ":nth-of-type(" + index + ")");
+      if (parts.join(" > ").length > 1024) { return null; }
+      if (element.parentElement == null) {
+        const selector = parts.join(" > ");
+        const matches = root.querySelectorAll(selector);
+        return matches.length === 1 && matches[0] === target ? selector : null;
+      }
+    }
+    return null;
+  };
+  const describeTarget = (element) => {
+    if (element == null || !element.isConnected) { return undefined; }
+    const tagName = element.localName.toLowerCase();
+    if (!/^[a-z][a-z0-9-]{0,63}$/.test(tagName)) { return undefined; }
+    const parts = [];
+    let current = element;
+    for (let depth = 0; depth < 16; depth += 1) {
+      const root = current.getRootNode();
+      const selector = selectorInRoot(current, root);
+      if (selector == null) { return undefined; }
+      parts.unshift(selector);
+      if (root === document) {
+        const selector = parts.length === 1 ? parts[0] : "shadow:" + parts.join(">>>");
+        if (selector.length > 1024) { return undefined; }
+        const label = (element.getAttribute("aria-label") || element.getAttribute("title") || "")
+          .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu, " ")
+          .replace(/\s+/g, " ").trim().slice(0, 160);
+        return { selector, tagName, ...(label ? { label } : {}) };
+      }
+      if (!(root instanceof ShadowRoot) || root.mode !== "open") { return undefined; }
+      current = root.host;
+    }
+    return undefined;
+  };
+  let previousSnapshot = JSON.stringify({ isHovering: false });
+  const reportHover = (event, isHovering, isTouch = false, target) => {
+    const report = isTouch
+      ? { isHovering: false, pointerType: "touch" }
+      : { isHovering, ...(isHovering && target != null ? { target } : {}) };
+    const snapshot = JSON.stringify(report);
+    if (snapshot === previousSnapshot) {
+      return;
+    }
+    previousSnapshot = snapshot;
+    void globalThis.openai
+      .callTool(
+        "__codex_inline_visualization_hover__",
+        { ...report, eventTime: globalThis.performance.timeOrigin + event.timeStamp },
+      )
+      .catch(() => {});
+  };
+
+  let hoveredElement;
+  let isTouchHover = false;
+  let latestHover = null;
+  let latestResetTime = 0;
+  const handlePointerHover = (event) => {
+    const isTouch = event.pointerType === "touch";
+    const element = isTouch ? undefined : event.composedPath().find((element) => element instanceof Element);
+    latestHover = { event, element, isTouch };
+    if (event.type === "pointermove" && element === hoveredElement && isTouch === isTouchHover) {
+      return;
+    }
+    hoveredElement = element;
+    isTouchHover = isTouch;
+    reportHover(event, !isTouch, isTouch, isTouch ? undefined : describeTarget(element));
+  };
+  const clearHover = (event) => {
+    hoveredElement = undefined;
+    isTouchHover = false;
+    latestHover = null;
+    reportHover(event, false);
+  };
+  globalThis.addEventListener("openai:set_globals", (event) => {
+    const resetTime = event.detail?.globals?.visualizationHoverReset;
+    if (typeof resetTime !== "number" || !Number.isFinite(resetTime) || resetTime <= latestResetTime) {
+      return;
+    }
+    latestResetTime = resetTime;
+    const latest = latestHover;
+    hoveredElement = undefined;
+    isTouchHover = false;
+    latestHover = null;
+    previousSnapshot = JSON.stringify({ isHovering: false });
+    // A host-observed exit can arrive after the pointer has already reentered.
+    if (latest != null && globalThis.performance.timeOrigin + latest.event.timeStamp > resetTime) {
+      latestHover = latest;
+      hoveredElement = latest.element;
+      isTouchHover = latest.isTouch;
+      reportHover(latest.event, !latest.isTouch, latest.isTouch,
+        latest.isTouch ? undefined : describeTarget(latest.element));
+    }
+  });
+  globalThis.addEventListener("pointerover", handlePointerHover, { capture: true });
+  // Moves between descendants in one shadow root do not emit pointerover outside
+  // that root. The identity guard avoids selector work while a target is unchanged.
+  globalThis.addEventListener("pointermove", handlePointerHover, { capture: true });
+  globalThis.addEventListener(
+    "pointerout",
+    (event) => {
+      if (event.pointerType !== "touch" && event.relatedTarget == null) {
+        clearHover(event);
+      }
+    },
+    { capture: true },
+  );
+  globalThis.addEventListener("pagehide", clearHover);
+})();
+</script>
+<script>
+(() => {
+  const report = (tool, args) => void globalThis.openai.callTool(tool, args).catch(() => {});
+  const reportInput = (method) => report("__codex_inline_visualization_input__", { method });
+  globalThis.addEventListener("pointerdown", () => reportInput("pointer"), { capture: true });
+  globalThis.addEventListener("keydown", (event) => {
+    if (!event.isComposing && event.key !== "Shift" && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      reportInput(["Tab","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key) ? "keyboard-navigation" : "keyboard");
+    }
+  }, { capture: true });
+
+  const bubbledClicks = new WeakSet();
+  globalThis.addEventListener("click", (event) => bubbledClicks.add(event));
+  globalThis.addEventListener("click", (event) => {
+    if (false && (!event.isTrusted || event.button !== 0 || event.detail === 0 ||
+        event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || globalThis.getSelection()?.isCollapsed === false)) return;
+    // Capture the path before a control can remove itself. Custom delegated
+    // controls can opt in with data-visualization-interactive.
+    const elements = event.composedPath().filter((target) => target instanceof Element);
+    const control = elements.find((element) => element.matches("button, input, select, textarea, label, summary, a[href],\naudio[controls], video[controls], [onclick], [data-visualization-interactive],\n[contenteditable]:not([contenteditable=\"false\"]), [role~=\"button\"], [role~=\"checkbox\"],\n[role~=\"combobox\"], [role~=\"gridcell\"], [role~=\"link\"], [role~=\"listbox\"], [role~=\"menuitem\"],\n[role~=\"menuitemcheckbox\"], [role~=\"menuitemradio\"], [role~=\"option\"], [role~=\"radio\"],\n[role~=\"scrollbar\"], [role~=\"searchbox\"], [role~=\"slider\"], [role~=\"spinbutton\"],\n[role~=\"switch\"], [role~=\"tab\"], [role~=\"textbox\"], [role~=\"treeitem\"]"));
+    const widgetControl = event.isTrusted && control != null &&
+      !control.matches('img, [role~="img"]') &&
+      !elements.some((element) => element.matches('a[href], [role~="link"]'));
+    const isInteractiveTarget = control != null || elements.some((element) =>
+      (element.hasAttribute("tabindex") && element.tabIndex >= 0) || (false && element.onclick != null)) ||
+      (elements[0] != null && getComputedStyle(elements[0]).cursor === "pointer");
+    // Picking a Design target cancels native focus and can leave Escape in the wrapper.
+    if (event.isTrusted && event.button === 0 && globalThis.openai?.visualizationAnnotation?.active &&
+      globalThis.frameElement?.ownerDocument.hasFocus() && !document.hasFocus()) {
+      globalThis.focus();
+    }
+    // Use a task, not a microtask: native dispatch can run microtasks between
+    // listeners. Propagation flags are reset when dispatch finishes:
+    // https://dom.spec.whatwg.org/#concept-event-dispatch
+    globalThis.setTimeout(() => report("__codex_inline_visualization_click__", {
+      ...(widgetControl ? {widgetControl: true} : {}),
+      isInteractive: isInteractiveTarget || event.defaultPrevented ||
+        (event.bubbles && !bubbledClicks.has(event)),
+    }), 0);
+  }, { capture: true });
+})();
+</script>
+<script>
+(() => {
+  const handlesArrows = (element) => element.matches('input, textarea, select, [role="slider"], [role="spinbutton"], [role="combobox"], [role="listbox"], [role="grid"], [role="tree"], [role="tablist"], [role="menu"]') ||
+    (element.scrollWidth > element.clientWidth && ["auto", "scroll"].includes(globalThis.getComputedStyle(element).overflowX));
+  globalThis.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    const arrow = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    const liveEscape = event.key === "Escape" && globalThis.document.documentElement.hasAttribute("data-visualize-live");
+    const shouldForward = () => liveEscape || (globalThis.openai?.displayMode === "fullscreen" && (event.key === "Escape" || arrow));
+    if (!shouldForward()) return;
+    const elements = event.composedPath().filter((node) => node instanceof HTMLElement);
+    if (arrow && (elements[0]?.matches(":read-write") || elements.some(handlesArrows))) return;
+    // Native controls consume Escape without preventing the keydown event.
+    if (liveEscape && (!event.isTrusted || event.repeat || event.composedPath().some((node) =>
+        node === globalThis.document || node instanceof globalThis.ShadowRoot
+          ? node.querySelector(':is(select:open, input:open, :modal, :popover-open:not([popover="manual" i]))')
+          : node instanceof HTMLElement && node.matches('input[type="search"]:read-write') && node.value))) { return; }
+    // Let the widget handle the key before forwarding it across the sandbox.
+    globalThis.setTimeout(() => {
+      if (!event.defaultPrevented && shouldForward()) {
+        void globalThis.openai?.callTool("__codex_inline_visualization_preview_key__", {
+          key: event.key,
+        }).catch(() => {});
+      }
+    }, 0);
+  });
+})();
+</script>
+
+
+
+
+
+
+
+
+
+<script>
+(() => {
+function startReporting(firstDraw) {
+  const contentRange = document.createRange();
+  let waitingForStreamRoot = false ? document.querySelector("main") : null;
+  const markStreamReady = () => {
+    waitingForStreamRoot = null;
+    globalThis.removeEventListener("openai:set_globals", onStreamGlobals);
+    void globalThis.openai.callTool("__codex_inline_visualization_ready__", {}).catch(() => {});
+  };
+  const onStreamGlobals = (event) => {
+    const update = event.detail?.globals?.__appBlockStream;
+    if (update?.isFinal) {
+      markStreamReady();
+    } else if (update != null) {
+      scheduleHeightReport();
+    }
+  };
+  const measureChild = (child, bodyStyle) => {
+    const rect = child.getBoundingClientRect();
+    // Child margins can collapse above the root without adding to its height.
+    // The host adds body padding separately.
+    return Math.max(child.scrollHeight, rect.height) + Math.max(
+      0,
+      rect.top - document.body.getBoundingClientRect().top - parseFloat(bodyStyle.paddingTop),
+    );
+  };
+  let previousMeasurement = null;
+  let lastReportedHeight;
+  let heightReportTimer = null;
+  const reportHeight = () => {
+    if (firstDraw && !firstDraw.canMeasure()) return;
+    const bodyChildren = Array.from(document.body.children).filter(
+      (element) =>
+        element.tagName !== "SCRIPT" &&
+        element.tagName !== "STYLE" &&
+        element.getAttribute("role") !== "tooltip",
+    );
+    const bodyStyle = globalThis.getComputedStyle(document.body);
+    const viewportWidth = globalThis.innerWidth;
+    const gutter = 2 * parseFloat(bodyStyle.getPropertyValue("--visualize-paint-gutter"));
+    // Follow the host inset even when the guest adds its own body padding.
+    const pageInset = parseFloat(bodyStyle.getPropertyValue("--page-content-inline-inset"));
+    const inlinePadding = Number.isFinite(pageInset) ? 2 * pageInset : gutter;
+    const contentWidth = Math.max(0, Math.round(viewportWidth - (
+      Number.isFinite(inlinePadding) ? inlinePadding : parseFloat(bodyStyle.paddingLeft) + parseFloat(bodyStyle.paddingRight)
+    )));
+    // Keep the last usable layout while a retained chart has no viewport.
+    if (contentWidth === 0 && previousMeasurement?.contentWidth > 0) return;
+    let contentHeight;
+    if (bodyChildren.length === 0) {
+      contentRange.selectNodeContents(document.body);
+      contentHeight = contentRange.getBoundingClientRect().height;
+    } else if (bodyChildren.length === 1) {
+      contentHeight = measureChild(bodyChildren[0], bodyStyle);
+    } else {
+      const bodyTop = document.body.getBoundingClientRect().top;
+      contentHeight = Math.max(
+        ...bodyChildren.map(
+          (bodyChild) => bodyChild.getBoundingClientRect().bottom - bodyTop,
+        ),
+      );
+    }
+    if (firstDraw && !firstDraw.expired && (contentHeight <= 0 || contentWidth <= 0)) return;
+    // A short first line is drawable before the chart is tall enough for a graphical preview.
+    // Check before deduplicating height: text can arrive inside a fixed-height empty box.
+    if (waitingForStreamRoot != null && contentWidth > 0 && (
+      contentHeight >= 32 ||
+      (contentHeight > 0 && waitingForStreamRoot.innerText.trim() !== "")
+    )) {
+      markStreamReady();
+    }
+    const viewportHeight = globalThis.innerHeight;
+    const previous = previousMeasurement;
+    const sameWidth = viewportWidth === previous?.viewportWidth && contentWidth === previous.contentWidth;
+    // At fractional zoom, innerHeight and CSS heights can round a pixel apart.
+    const matchesViewport = (height) => Math.abs(height - viewportHeight) <= 1;
+    const root = bodyChildren.length === 1 ? bodyChildren[0] : null;
+    const minimum = root && parseFloat(globalThis.getComputedStyle(root).minHeight);
+    let initialMinimum = matchesViewport(minimum) ? minimum : null;
+    let tracksViewportHeight = false;
+    if (
+      lastReportedHeight > 0 &&
+      initialMinimum != null &&
+      root === previous?.root &&
+      previous.initialMinimum != null
+    ) {
+      // Keep the same minimum while waiting for the host to resize the frame
+      // and when it acknowledges our height with the paint gutter added.
+      if (gutter > 0 && (
+        viewportHeight === previous.viewportHeight ||
+        matchesViewport(Math.ceil(lastReportedHeight) + gutter)
+      )) {
+        initialMinimum = previous.initialMinimum;
+        // A width-based minimum can match the viewport during a drag. Wait
+        // for a height-only resize before treating the match as feedback.
+        tracksViewportHeight = previous.tracksViewportHeight ||
+          (sameWidth && !matchesViewport(previous.viewportHeight));
+      }
+    }
+    previousMeasurement = {
+      contentHeight, contentWidth, viewportHeight, viewportWidth, root, initialMinimum, tracksViewportHeight,
+    };
+
+    // Measure wrapped content at the original minimum. Also correct any
+    // growth reported before the first height-only resize.
+    if (tracksViewportHeight && !matchesViewport(initialMinimum) && matchesViewport(contentHeight)) {
+      if (sameWidth && (previous.tracksViewportHeight || previous.viewportHeight === initialMinimum)) {
+        return;
+      }
+      const authoredStyle = root.getAttribute("style");
+      root.setAttribute("style", root.style.cssText + " min-height: " + initialMinimum + "px !important;");
+      try {
+        contentHeight = measureChild(root, bodyStyle);
+      } finally {
+        if (authoredStyle == null) {
+          root.removeAttribute("style");
+        } else {
+          root.setAttribute("style", authoredStyle);
+        }
+      }
+      if (sameWidth && contentHeight === lastReportedHeight) {
+        return;
+      }
+    } else if (
+      sameWidth &&
+      contentHeight - previous.contentHeight === viewportHeight - previous.viewportHeight
+    ) {
+      return;
+    }
+    lastReportedHeight = contentHeight;
+    const measured = globalThis.openai
+      .callTool(
+        "__codex_inline_visualization_height__",
+        { height: contentHeight, width: contentWidth },
+      )
+      .catch(() => {});
+    if (firstDraw) {
+      readinessObserver.disconnect();
+      void firstDraw.revealAfter(measured).catch(() => {});
+      firstDraw = null;
+    }
+  };
+  const scheduleHeightReport = () => {
+    if (heightReportTimer != null) {
+      return;
+    }
+    // Offscreen frames can suspend animation callbacks while their content loads.
+    heightReportTimer = globalThis.setTimeout(() => {
+      heightReportTimer = null;
+      reportHeight();
+    }, 0);
+  };
+
+  // A nested panel or control can become visible without resizing the chart.
+  const readinessObserver = firstDraw ? new MutationObserver(scheduleHeightReport) : null;
+  if (readinessObserver) {
+    readinessObserver.observe(document.body, {
+      subtree: true, attributeFilter: ["hidden", "open", "inert"],
+    });
+    firstDraw.onChange = scheduleHeightReport;
+  }
+  const resizeObserver = new ResizeObserver(scheduleHeightReport);
+  const observeBodyChildren = () => {
+    for (const element of document.body.children) {
+      resizeObserver.observe(element);
+    }
+  };
+  resizeObserver.observe(document.body);
+  observeBodyChildren();
+  new MutationObserver(() => {
+    observeBodyChildren();
+    scheduleHeightReport();
+  }).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["style", "class", "height", "width"],
+  });
+  globalThis.addEventListener("resize", scheduleHeightReport);
+  if (waitingForStreamRoot != null) {
+    globalThis.addEventListener("openai:set_globals", onStreamGlobals);
+    if (globalThis.openai?.__appBlockStream?.isFinal) {
+      markStreamReady();
+    }
+  }
+  reportHeight();
+}
+startReporting();
+})();
+</script>
+<style>
+html, body {
+  scrollbar-width: none !important;
+  
+}
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none !important; }
+</style>
+
+</body></html>

@@ -1,0 +1,44 @@
+/* Ai修改+2026-12-30 09:27：沿用商城青绿色，保单、订单、理赔共享卡片和表单 */
+.biz-header,.biz-intro,.biz-record,.biz-row,.biz-title,.biz-tools {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.biz-header { padding:14px max(16px,calc((100% - 1140px)/2)); background:white; border-bottom:1px solid #dfe8e6 }
+.biz-intro { margin:10px 0 24px }
+.biz-intro h1 { font-size:26px; margin:0 }
+.biz-intro p,.biz-record p,.biz-auth p,.biz-form small {color:#617073; margin:6px 0 0; line-height:1.65}
+.biz-panel { background:#fff; border:1px solid #dfe8e6; padding:8px 24px 22px; border-radius:12px }
+.biz-panel .ant-tabs-nav {margin-bottom:0}
+.biz-record { padding:22px 0; border-bottom:1px solid #e6eeed; overflow-wrap:anywhere }
+.biz-record:last-child {border:0}
+.biz-record p {font-size:13px}
+.biz-title,.biz-tools {justify-content:flex-start;flex-wrap:wrap;gap:9px}
+.biz-tools {flex-shrink:0}
+.biz-title>.anticon {color:#087f73;font-size:20px}
+.biz-title h3,.biz-detail h3 {margin:0;font-size:16px;line-height:1.6;color:#172f32}
+.biz-row {padding:16px 0; color:#617073}
+.biz-panel>.ant-alert {margin-top:16px}
+.biz-empty {padding:58px 0;text-align:center}
+.biz-auth {max-width:420px;margin:38px auto}
+.biz-auth p {margin-bottom:18px}
+.biz-detail,.biz-form {display:grid;gap:16px;overflow-wrap:anywhere}
+.biz-detail {padding-top:12px}
+.biz-detail .ant-descriptions-item-label {min-width:88px}
+.biz-file {color:#087f73;border:none;background:transparent;padding:0;text-align:left;cursor:pointer}
+.biz-names {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+.biz-form input,.biz-form textarea {margin-top:7px;display:block;width:100%;border:1px solid #cad8d7;padding:9px;border-radius:6px;font:inherit}
+.biz-form input:focus,.biz-form textarea:focus {outline:2px solid #9cddd6}
+.biz-form small {margin-top:-10px}
+@media(max-width:680px){
+ .biz-record,.biz-intro {align-items:flex-start;flex-direction:column}
+ .biz-panel {padding:4px 12px 14px}
+ .biz-panel .ant-tabs-tab+.ant-tabs-tab {margin-left:12px}
+ .biz-panel .ant-tabs-tab {font-size:13px}
+ .biz-names {grid-template-columns:1fr}
+ .biz-form .biz-names {row-gap:16px}
+ .biz-header {gap:4px;padding:12px 9px}
+ .biz-header .ant-btn {padding-inline:8px}
+ .application-flow {padding:16px}
+ .application-actions {flex-wrap:wrap}
+ .site-actions {gap:4px}
+ .site-actions>.ant-btn-primary {padding-inline:8px}
+}
